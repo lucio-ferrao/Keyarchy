@@ -7,11 +7,13 @@ import android.media.AudioManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -20,6 +22,7 @@ import androidx.core.content.edit
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
+import helium314.keyboard.latin.ParakeetDictation
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.permissions.PermissionsUtil
@@ -31,6 +34,8 @@ import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.preferences.ListPreference
+import helium314.keyboard.settings.preferences.Preference
+import helium314.keyboard.settings.dialogs.TextInputDialog
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.preferences.ReorderSwitchPreference
 import helium314.keyboard.settings.SearchSettingsScreen
@@ -70,6 +75,9 @@ fun PreferencesScreen(
             Settings.PREF_KEYPRESS_SOUND_VOLUME else null,
         Settings.PREF_SAVE_SUBTYPE_PER_APP,
         Settings.PREF_VOICE_IN_KEYBOARD,
+        if (prefs.getBoolean(Settings.PREF_VOICE_IN_KEYBOARD, Defaults.PREF_VOICE_IN_KEYBOARD)) Settings.PREF_VOICE_OFFLINE else null,
+        if (prefs.getBoolean(Settings.PREF_VOICE_IN_KEYBOARD, Defaults.PREF_VOICE_IN_KEYBOARD)
+            && prefs.getBoolean(Settings.PREF_VOICE_OFFLINE, Defaults.PREF_VOICE_OFFLINE)) Settings.PREF_VOICE_OFFLINE_MODEL_URL else null,
         Settings.PREF_NOTIFICATION_ICONS,
         R.string.settings_category_additional_keys,
         Settings.PREF_SHOW_NUMBER_ROW,
@@ -152,6 +160,37 @@ fun createPreferencesSettings(context: Context) = listOf(
                 } else true
             }
         )
+    },
+    Setting(context, Settings.PREF_VOICE_OFFLINE, R.string.voice_offline, R.string.voice_offline_summary) {
+        SwitchPreference(it, Defaults.PREF_VOICE_OFFLINE)
+    },
+    Setting(context, Settings.PREF_VOICE_OFFLINE_MODEL_URL, R.string.voice_offline_model) { setting ->
+        val ctx = LocalContext.current
+        val download by ParakeetDictation.modelDownload.collectAsState()
+        var showDialog by rememberSaveable { mutableStateOf(false) }
+        Preference(
+            name = setting.title,
+            onClick = { showDialog = true },
+            description = when (val d = download) {
+                is ParakeetDictation.ModelDownload.Running -> stringResource(R.string.voice_offline_model_downloading, d.percent)
+                is ParakeetDictation.ModelDownload.Failed -> stringResource(R.string.voice_offline_model_failed, d.reason)
+                ParakeetDictation.ModelDownload.Idle -> stringResource(
+                    if (ParakeetDictation.isAvailable(ctx)) R.string.voice_offline_model_present else R.string.voice_offline_model_missing)
+            }
+        )
+        if (showDialog) {
+            TextInputDialog(
+                onDismissRequest = { showDialog = false },
+                onConfirmed = {
+                    ctx.prefs().edit { putString(setting.key, it) }
+                    ParakeetDictation.downloadModel(ctx, it)
+                },
+                initialText = ctx.prefs().getString(setting.key, "") ?: "",
+                title = { Text(setting.title) },
+                description = { Text(stringResource(R.string.voice_offline_model_address)) },
+                checkTextValid = { it.startsWith("https://") || it.startsWith("http://") },
+            )
+        }
     },
     Setting(context, Settings.PREF_NOTIFICATION_ICONS, R.string.notification_icons, R.string.notification_icons_summary) {
         SwitchPreference(it, Defaults.PREF_NOTIFICATION_ICONS)

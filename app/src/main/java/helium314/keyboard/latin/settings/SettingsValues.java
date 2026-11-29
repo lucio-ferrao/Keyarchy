@@ -30,6 +30,7 @@ import helium314.keyboard.latin.PunctuationSuggestions;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.RichInputMethodManager;
 import helium314.keyboard.latin.common.Colors;
+import helium314.keyboard.latin.ClipboardHistoryManager;
 import helium314.keyboard.latin.permissions.PermissionsUtil;
 import helium314.keyboard.latin.utils.FoldableUtils;
 import helium314.keyboard.latin.utils.InputTypeUtils;
@@ -118,8 +119,10 @@ public class SettingsValues {
     public final boolean mIsSplitKeyboardEnabled;
     public final float mSplitKeyboardSpacerRelativeWidth;
     public final boolean mAddToPersonalDictionary;
+    public final int mLearningThreshold;
     public final boolean mUseContactsDictionary;
     public final boolean mVoiceInKeyboard;
+    public final boolean mVoiceOffline;
     public final boolean mUseAppsDictionary;
     public final boolean mCustomNavBarColor;
     public final float mKeyboardHeightScale;
@@ -146,6 +149,7 @@ public class SettingsValues {
     public final boolean mSuggestionsEnabled;
     private final boolean mOverrideShowingSuggestions;
     public final boolean mSuggestClipboardContent;
+    public final boolean mSuggestScreenshot;
     public final boolean mIncognitoModeEnabled;
     public final boolean mLongPressSymbolsForNumpad;
 
@@ -227,6 +231,8 @@ public class SettingsValues {
         mBigramPredictionEnabled = prefs.getBoolean(Settings.PREF_BIGRAM_PREDICTIONS, Defaults.PREF_BIGRAM_PREDICTIONS);
         mSuggestPunctuation = prefs.getBoolean(Settings.PREF_SUGGEST_PUNCTUATION, Defaults.PREF_SUGGEST_PUNCTUATION);
         mSuggestClipboardContent = prefs.getBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, Defaults.PREF_SUGGEST_CLIPBOARD_CONTENT);
+        mSuggestScreenshot = prefs.getBoolean(Settings.PREF_SUGGEST_SCREENSHOT, Defaults.PREF_SUGGEST_SCREENSHOT)
+                && PermissionsUtil.checkAllPermissionsGranted(context, ClipboardHistoryManager.SCREENSHOT_PERMISSION);
         mDoubleSpacePeriodTimeout = 1100; // ms
         mHasHardwareKeyboard = Settings.readHasHardwareKeyboard(res.getConfiguration());
         boolean isLandscape = mDisplayOrientation == Configuration.ORIENTATION_LANDSCAPE;
@@ -302,9 +308,11 @@ public class SettingsValues {
         mPopupKeyOrder = SubtypeUtilsKt.getPopupKeyOrder(selectedSubtype, prefs);
         mPopupKeyHintOrder = SubtypeUtilsKt.getPopupKeyHintOrder(selectedSubtype, prefs);
         mAddToPersonalDictionary = prefs.getBoolean(Settings.PREF_ADD_TO_PERSONAL_DICTIONARY, Defaults.PREF_ADD_TO_PERSONAL_DICTIONARY);
+        mLearningThreshold = prefs.getInt(Settings.PREF_LEARNING_THRESHOLD, Defaults.PREF_LEARNING_THRESHOLD);
         mUseContactsDictionary = SettingsValues.readUseContactsEnabled(prefs, context);
         mVoiceInKeyboard = prefs.getBoolean(Settings.PREF_VOICE_IN_KEYBOARD, Defaults.PREF_VOICE_IN_KEYBOARD)
                 && PermissionsUtil.checkAllPermissionsGranted(context, Manifest.permission.RECORD_AUDIO);
+        mVoiceOffline = prefs.getBoolean(Settings.PREF_VOICE_OFFLINE, Defaults.PREF_VOICE_OFFLINE);
         mUseAppsDictionary = prefs.getBoolean(Settings.PREF_USE_APPS, Defaults.PREF_USE_APPS);
         mCustomNavBarColor = prefs.getBoolean(Settings.PREF_NAVBAR_COLOR, Defaults.PREF_NAVBAR_COLOR);
         mKeyGapScale = Settings.readKeyGapScale(prefs, isLandscape, isFolded);

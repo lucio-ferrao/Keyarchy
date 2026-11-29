@@ -19,6 +19,9 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
     <!-- the events of today on the home screen of the launcher mode -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- a screenshot taken a moment ago suggested in the suggestion strip -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!-- alarms and timers typed in the launcher mode (normal permission) -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- as the default home app: the private space and its apps -->

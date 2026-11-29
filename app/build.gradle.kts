@@ -148,6 +148,8 @@ if (mousarchyDir != null) {
 dependencies {
     // androidx
     implementation("androidx.core:core-ktx:1.17.0") // 1.18.0 requires minSdk 23
+    // offline dictation (ParakeetDictation): sherpa-onnx 2.0.3, its AAR with only the 64 bit ARM libraries
+    implementation(files("libs/sherpa-onnx-2.0.3-arm64.aar"))
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("androidx.autofill:autofill:1.3.0")
     implementation("androidx.viewpager2:viewpager2:1.1.0")

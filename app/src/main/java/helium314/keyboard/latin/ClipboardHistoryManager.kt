@@ -2,14 +2,20 @@
 
 package helium314.keyboard.latin
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.ContentUris
 import android.content.Context
+import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.text.InputType
 import android.text.TextUtils
+import android.util.Size
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -46,6 +52,8 @@ class ClipboardHistoryManager(
     private var clipboardSuggestionView: View? = null
     private var clipboardDao: ClipboardDao? = null
     private var tempPrimaryClip = false
+    /** the screenshot pasted or dismissed last, not to suggest it again */
+    private var dismissedScreenshot = 0L
 
     fun onCreate() {
         clipboardManager = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -183,6 +191,12 @@ class ClipboardHistoryManager(
         // but a cache has to consider a few possible changes, so better don't implement without need
         clipboardSuggestionView = null
 
+        // a screenshot taken after the last copy is suggested instead
+        if (parent != null && !InputTypeUtils.isNumberInputType(editorInfo?.inputType ?: InputType.TYPE_NULL)) {
+            val clipTime = clipboardManager.primaryClip?.let { ClipboardManagerCompat.getClipTimestamp(it) } ?: 0L
+            recentScreenshot()?.takeIf { it.time > clipTime }?.let { return getScreenshotSuggestionView(it, parent) }
+        }
+
         // get the content, or return null
         if (!latinIME.mSettings.current.mSuggestClipboardContent) return null
         if (dontShowCurrentSuggestion) return null
@@ -234,6 +248,11 @@ class ClipboardHistoryManager(
             imageView.setOnClickListener(onClickListener)
         }
 
+        return finishSuggestionView(binding, clipIcon) { removeClipboardSuggestion() }
+    }
+
+    /** the close button and the colors of a suggestion of the clipboard or of a screenshot */
+    private fun finishSuggestionView(binding: ClipboardSuggestionBinding, clipIcon: Drawable?, onClose: () -> Unit): View {
         val closeButton = binding.clipboardSuggestionClose
         closeButton.setImageDrawable(KeyboardIconsSet.instance.getIconDrawable(ToolbarKey.CLOSE_HISTORY.name.lowercase()))
         // don't, because this makes the button harder to hit (but the size is nice)
@@ -242,16 +261,74 @@ class ClipboardHistoryManager(
         // just shrink the image a little, but don't change button size
         closeButton.scaleX = 0.8f
         closeButton.scaleY = 0.8f
-        closeButton.setOnClickListener { removeClipboardSuggestion() }
+        closeButton.setOnClickListener { onClose() }
 
         val colors = latinIME.mSettings.current.mColors
-        textView.setTextColor(colors.get(ColorType.KEY_TEXT))
+        binding.clipboardSuggestionText.setTextColor(colors.get(ColorType.KEY_TEXT))
         clipIcon?.let { colors.setColor(it, ColorType.CLIPBOARD_SUGGESTION_ICON) }
         colors.setColor(closeButton, ColorType.REMOVE_SUGGESTION_ICON)
         colors.setBackground(binding.root, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
 
         clipboardSuggestionView = binding.root
-        return clipboardSuggestionView
+        return binding.root
+    }
+
+    private class Screenshot(val id: Long, val uri: Uri, val time: Long, val mimeType: String)
+
+    /** the newest screenshot of the last [RECENT_TIME_MILLIS], unless pasted or dismissed already */
+    private fun recentScreenshot(): Screenshot? {
+        if (!latinIME.mSettings.current.mSuggestScreenshot || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val media = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val since = (System.currentTimeMillis() - RECENT_TIME_MILLIS) / 1000
+        try {
+            latinIME.contentResolver.query(media,
+                arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media.MIME_TYPE),
+                "${MediaStore.Images.Media.DATE_ADDED} >= ? AND ${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?",
+                arrayOf(since.toString(), "%Screenshots%"), "${MediaStore.Images.Media.DATE_ADDED} DESC"
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return null
+                val id = cursor.getLong(0)
+                if (id == dismissedScreenshot) return null
+                return Screenshot(id, ContentUris.withAppendedId(media, id), cursor.getLong(1) * 1000, cursor.getString(2) ?: "image/png")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "can't look for screenshots", e)
+        }
+        return null
+    }
+
+    /** the screenshot as a suggestion: a tap pastes it, by the clipboard history, which keeps a copy */
+    private fun getScreenshotSuggestionView(screenshot: Screenshot, parent: ViewGroup): View? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val binding = ClipboardSuggestionBinding.inflate(LayoutInflater.from(latinIME), parent, false)
+        // just the image, without the paste icon
+        binding.clipboardSuggestionText.isGone = true
+        val imageView = binding.clipboardSuggestionImage
+        imageView.isVisible = true
+        try {
+            imageView.setImageBitmap(latinIME.contentResolver.loadThumbnail(screenshot.uri, Size(THUMBNAIL_PX, THUMBNAIL_PX), null))
+        } catch (e: Exception) {
+            Log.w(TAG, "can't show the screenshot", e)
+            return null
+        }
+        val onClickListener = View.OnClickListener {
+            dismissedScreenshot = screenshot.id
+            pasteScreenshot(screenshot)
+            AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)
+            binding.root.isGone = true
+        }
+        imageView.setOnClickListener(onClickListener)
+        return finishSuggestionView(binding, null) {
+            dismissedScreenshot = screenshot.id
+            removeClipboardSuggestion()
+        }
+    }
+
+    private fun pasteScreenshot(screenshot: Screenshot) {
+        val dao = clipboardDao ?: return
+        dao.addClipUri(screenshot.time, false, screenshot.uri, ClipDescription(null, arrayOf(screenshot.mimeType)), latinIME)
+        val entry = dao.getAll().firstOrNull { it.timeStamp == screenshot.time && it.filename != null } ?: return
+        latinIME.mKeyboardActionListener.onContent(entry.getContentInfo(latinIME))
     }
 
     private fun removeClipboardSuggestion() {
@@ -272,6 +349,11 @@ class ClipboardHistoryManager(
         private var dontShowCurrentSuggestion: Boolean = false
 
         const val RECENT_TIME_MILLIS = 3 * 60 * 1000L // 3 minutes (for clipboard suggestions)
+        private const val THUMBNAIL_PX = 256
+        /** to read the screenshots */
+        @JvmField
+        val SCREENSHOT_PERMISSION = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES
+            else Manifest.permission.READ_EXTERNAL_STORAGE
 
         private fun maySaveFromUri(uri: Uri?, context: Context): Boolean {
             val maxSize = context.prefs().getInt(Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT, Defaults.PREF_CLIPBOARD_FILES_SIZE_LIMIT)

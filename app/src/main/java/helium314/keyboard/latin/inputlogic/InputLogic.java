@@ -35,6 +35,7 @@ import helium314.keyboard.keyboard.emoji.RecentEmojis;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.CapsMode;
 import helium314.keyboard.latin.EmojiCodes;
+import helium314.keyboard.latin.CorrectionMemory;
 import helium314.keyboard.latin.EmojiStripMode;
 import helium314.keyboard.latin.InputAttributes;
 import helium314.keyboard.latin.InputStyle;
@@ -360,6 +361,10 @@ public final class InputLogic {
             return inputTransaction;
         }
 
+        // the suggestion picked for what is typed (or for a word being corrected) comes first the next time
+        if (remembersChoices(settingsValues) && mWordComposer.isComposingWord() && !mWordComposer.isBatchMode()
+                && !suggestionInfo.isEmoji() && !suggestionInfo.isKindOf(SuggestedWordInfo.KIND_APP_DEFINED))
+            CorrectionMemory.INSTANCE.remember(mWordComposer.getTypedWord(), suggestion);
         commitChosenWord(settingsValues, suggestion, LastComposedWord.COMMIT_TYPE_MANUAL_PICK, LastComposedWord.NOT_A_SEPARATOR);
         // in a shell a picked command or file is a whole token, while a picked folder goes on as a path
         if (settingsValues.mInputAttributes.mTerminalContext == TerminalContext.SHELL
@@ -1972,6 +1977,12 @@ public final class InputLogic {
      *
      * @param inputTransaction The transaction in progress.
      */
+    /** whether the choices of suggestions are remembered: not in incognito mode, without learning or in a shell */
+    private static boolean remembersChoices(final SettingsValues settingsValues) {
+        return !settingsValues.mIncognitoModeEnabled && settingsValues.mUsePersonalizedDicts
+                && settingsValues.mInputAttributes.mTerminalContext != TerminalContext.SHELL;
+    }
+
     private void revertCommit(final InputTransaction inputTransaction) {
         final CharSequence originallyTypedWord = mLastComposedWord.mTypedWord;
         final CharSequence committedWord = mLastComposedWord.mCommittedWord;
@@ -2002,6 +2013,9 @@ public final class InputLogic {
         if (!TextUtils.isEmpty(committedWord)) {
             unlearnWord(committedWordString, inputTransaction.getSettingsValues(), DictionaryFacilitator.UnlearnEvent.REVERT);
         }
+        // an autocorrection undone: the typed word is kept, and not autocorrected the next time
+        if (remembersChoices(inputTransaction.getSettingsValues()) && !TextUtils.equals(originallyTypedWord, committedWord))
+            CorrectionMemory.INSTANCE.remember(originallyTypedWord.toString(), originallyTypedWord.toString());
         final String stringToCommit = originallyTypedWord +
                 (usePhantomSpace ? "" : separatorString);
         final SpannableString textToCommit = new SpannableString(stringToCommit);

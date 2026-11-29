@@ -100,6 +100,19 @@
     <string name="notification_icons_summary">With the screen off, a black screen with the icon of Keyarchy on the fingerprint sensor and the white icons of the apps that have a notification that is not silent at the top left, as in the status bar. Needs the accessibility service of Keyarchy.</string>
     <!-- Shown on the space bar while dictating -->
     <!-- Shown when dictation fails because the microphone permission is missing -->
+    <!-- Option to dictate with the Parakeet model on the phone instead of the system speech recognition. -->
+    <string name="voice_offline">Offline dictation (Parakeet)</string>
+    <!-- Description for the "offline dictation" option. -->
+    <string name="voice_offline_summary">Recognize the speech on the phone with the Parakeet model, without the network, when the model is on the phone. The text comes at each pause.</string>
+    <!-- Shown when offline dictation fails, with the reason. -->
+    <string name="voice_offline_error">Offline dictation failed: %s</string>
+    <!-- Setting to download the model of offline dictation, with its state as description. -->
+    <string name="voice_offline_model">Model of offline dictation</string>
+    <string name="voice_offline_model_present">On the phone</string>
+    <string name="voice_offline_model_missing">Missing: tap to download it (about 670 MB)</string>
+    <string name="voice_offline_model_downloading">Downloading: %d %%</string>
+    <string name="voice_offline_model_failed">Download failed: %s. Tap to try again</string>
+    <string name="voice_offline_model_address">Address of the folder with the files of the model</string>
     <string name="voice_in_keyboard_no_permission">Voice input needs the microphone permission</string>
     <!-- Shown when dictation fails, %d is the error code of the speech recognizer -->
     <string name="voice_in_keyboard_error">Voice input error (%d)</string>
@@ -115,6 +128,15 @@
     <string name="add_to_personal_dictionary">Add words to personal dictionary</string>
     <!-- Description for option to add learned words to system-wide user dictionary -->
     <string name="add_to_personal_dictionary_summary">Use device personal dictionary to store learned words</string>
+    <!-- Setting for how many times a word in no dictionary must be typed before it is added to the personal dictionary. -->
+    <string name="learning_threshold">Learning threshold</string>
+    <string name="learning_threshold_summary">A new word goes to the personal dictionary after being typed %d times</string>
+    <!-- Screen with the words learned from typing. -->
+    <string name="learned_words">Learned words</string>
+    <string name="learned_words_clear">Delete all</string>
+    <string name="learned_words_clear_confirm">Delete all the corrections and the words learned from typing, in all languages?</string>
+    <!-- Title of the corrections remembered (typed → chosen) in the screen of learned words. -->
+    <string name="learned_words_corrections">Corrections</string>
     <!-- Option name for enabling or disabling the double-space period feature that lets double tap on spacebar insert a period followed by a space -->
     <string name="use_double_space_period">Double-space period</string>
     <!-- Description for option enabling or disabling the double-space period feature that lets double tap on spacebar insert a period followed by a space -->
@@ -189,6 +211,10 @@
     <string name="suggest_clipboard_content">Suggest clipboard content</string>
     <!-- Description for the "suggest clipboard content" option. This makes the primary clipboard content visible in the suggestion strip view. -->
     <string name="suggest_clipboard_content_summary">Show recently copied clipboard content as a suggestion</string>
+    <!-- Option to suggest a screenshot taken a moment ago in the suggestion strip. -->
+    <string name="suggest_screenshot">Suggest the last screenshot</string>
+    <!-- Description for the "suggest the last screenshot" option. -->
+    <string name="suggest_screenshot_summary">Show a screenshot taken in the last 3 minutes as a suggestion, to paste it. Needs the permission for photos.</string>
     <!-- Option to enable gesture input. The user can input a word by tracing the letters of a word without releasing the finger from the screen.-->
     <string name="gesture_input">Enable gesture typing</string>
     <!-- Description for "gesture_input" option. The user can input a word by tracing the letters of a word without releasing the finger from the screen.-->

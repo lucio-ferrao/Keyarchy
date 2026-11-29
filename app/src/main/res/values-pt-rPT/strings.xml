@@ -21,6 +21,15 @@
     <string name="settings_system_default">"Predef. do sistema"</string>
     <string name="use_contacts_dict_summary">Usar nomes dos Contactos para sugestões e correções</string>
     <string name="voice_in_keyboard">Ditado dentro do teclado</string>
+    <string name="voice_offline">Ditado offline (Parakeet)</string>
+    <string name="voice_offline_summary">Reconhecer a voz no telemóvel com o modelo Parakeet, sem rede, quando o modelo está no telemóvel. O texto aparece a cada pausa.</string>
+    <string name="voice_offline_error">O ditado offline falhou: %s</string>
+    <string name="voice_offline_model">Modelo do ditado offline</string>
+    <string name="voice_offline_model_present">No telemóvel</string>
+    <string name="voice_offline_model_missing">Em falta: toca para o descarregar (cerca de 670 MB)</string>
+    <string name="voice_offline_model_downloading">A descarregar: %d %%</string>
+    <string name="voice_offline_model_failed">A transferência falhou: %s. Toca para tentar de novo</string>
+    <string name="voice_offline_model_address">Endereço da pasta com os ficheiros do modelo</string>
     <string name="voice_in_keyboard_summary">Toque longo na barra de espaços (ou a tecla de voz) para ditar com o reconhecimento de voz do sistema sem trocar de teclado. Toque no espaço para parar. Precisa da permissão do microfone.</string>
     <string name="notification_icons">Notificações com o ecrã apagado</string>
     <string name="notification_icons_summary">Com o ecrã apagado, o ecrã fica preto, com o ícone do Keyarchy sobre o sensor da impressão digital e os ícones a branco das apps que têm notificações não silenciosas no canto superior esquerdo, como na barra de estado. Precisa do serviço de acessibilidade do Keyarchy.</string>
@@ -153,6 +162,12 @@
     <string name="language_switch_key_behavior">Ação da tecla de alteração de idioma</string>
     <string name="add_to_personal_dictionary">Adicionar palavras ao dicionário pessoal</string>
     <string name="add_to_personal_dictionary_summary">Usar o dicionário pessoal do dispositivo para guardar novas palavras</string>
+    <string name="learning_threshold">Limiar de aprendizagem</string>
+    <string name="learning_threshold_summary">Uma palavra nova passa para o dicionário pessoal depois de escrita %d vezes</string>
+    <string name="learned_words">Palavras aprendidas</string>
+    <string name="learned_words_clear">Apagar todas</string>
+    <string name="learned_words_clear_confirm">Apagar todas as correções e as palavras aprendidas ao escrever, em todas as línguas?</string>
+    <string name="learned_words_corrections">Correções</string>
     <string name="more_autocorrect">Mais correção automática</string>
     <string name="split_spacer_scale">Distância de separação</string>
     <string name="language_switch_key_switch_both">Mudar ambos</string>
@@ -170,6 +185,8 @@
     <string name="button_backup">Fazer cópia de segurança</string>
     <string name="suggest_clipboard_content">Sugerir conteúdo da área de transferência</string>
     <string name="suggest_clipboard_content_summary">Mostrar o conteúdo da área de transferência recentemente copiado como uma sugestão</string>
+    <string name="suggest_screenshot">Sugerir a última captura de ecrã</string>
+    <string name="suggest_screenshot_summary">Mostrar uma captura de ecrã dos últimos 3 minutos como sugestão, para a colar. Precisa da permissão de fotos.</string>
     <string name="gesture_fast_typing_cooldown_instant">Iniciar sempre instantaneamente</string>
     <string name="load_gesture_library_message">Necessita da biblioteca para \'%s\'. As bibliotecas incompatíveis podem falhar ao usar a escrita por gestos. \n\nAviso: carregar código externo pode ser um risco de segurança. Use apenas uma biblioteca de uma fonte fiável.</string>
     <string name="gesture_floating_preview_static">Pré-visualização flutuante</string>

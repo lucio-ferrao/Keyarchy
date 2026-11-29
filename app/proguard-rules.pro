@@ -15,3 +15,6 @@
 
 # run by the Mousarchy server through app_process
 -keep class helium314.keyboard.latin.MousarchyLayout { public static void main(java.lang.String[]); }
+
+# sherpa-onnx (ParakeetDictation): its native code reads the fields of the configurations and creates the results
+-keep class com.k2fsa.sherpa.onnx.** { *; }

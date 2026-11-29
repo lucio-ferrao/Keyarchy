@@ -26,6 +26,7 @@ import helium314.keyboard.latin.utils.BackgroundGatheringCache
 import helium314.keyboard.latin.utils.SuggestionResults
 import helium314.keyboard.latin.utils.WordData
 import helium314.keyboard.latin.utils.useBackgroundGathering
+import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -91,7 +92,27 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val firstOccurrenceOfTypedWordInSuggestions = SuggestedWordInfo.removeDupsAndTypedWord(capitalizedTypedWord, suggestionsContainer)
         makeFirstTwoSuggestionsNonEmoji(suggestionsContainer)
 
-        val (allowsToBeAutoCorrected, hasAutoCorrection) = shouldBeAutoCorrected(
+        // what was chosen before for the typed word (CorrectionMemory) comes first and is the autocorrection; when the
+        // typed word itself was kept, it is not autocorrected
+        val choice = if (resultsArePredictions) null
+            else CorrectionMemory.choiceFor(typedWordString)?.let { capitalize(it, capsMode, mDictionaryFacilitator.mainLocale) }
+        val keepsTypedWord = choice != null && choice.equals(typedWordString, ignoreCase = true)
+        if (choice != null && !keepsTypedWord) {
+            suggestionsContainer.removeAll { it.mWord == choice }
+            suggestionsContainer.add(0, SuggestedWordInfo(choice, "", SuggestedWordInfo.MAX_SCORE - 1, SuggestedWordInfo.KIND_CORRECTION,
+                Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
+        }
+
+        val firstSuggestion = suggestionsContainer.firstOrNull()
+        val correctsNow = isCorrectionEnabled && wordComposer.isComposingWord && !wordComposer.isResumed
+        val (allowsToBeAutoCorrected, hasAutoCorrection) = if (keepsTypedWord) false to false
+            else if (choice != null) true to correctsNow
+            // the shortcut of the dictionary for a word that is not one (nao -> não) wins over the same word learned from
+            // typing, but not over a word of another language (so in English)
+            else if (firstSuggestion?.isKindOf(SuggestedWordInfo.KIND_WHITELIST) == true
+                && typedWordFirstOccurrenceWordInfo?.mSourceDict?.mLocale.let { it == null || it == firstSuggestion.mSourceDict.mLocale })
+                true to correctsNow
+            else shouldBeAutoCorrected(
             trailingSingleQuotesCount,
             capitalizedTypedWord,
             suggestionsContainer.firstOrNull(),
@@ -107,7 +128,13 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             suggestionResults,
             firstOccurrenceOfTypedWordInSuggestions,
             typedWordFirstOccurrenceWordInfo
-        )
+        ).let { (allows, has) ->
+            // a valid word is not replaced by one that only differs in accents (e/é, esta/está), which is first in the strip
+            if (has && typedWordFirstOccurrenceWordInfo != null && firstSuggestion != null
+                    && withoutAccents(firstSuggestion.mWord).equals(withoutAccents(capitalizedTypedWord), ignoreCase = true))
+                allows to false
+            else allows to has
+        }
         val typedWordInfo = SuggestedWordInfo(typedWordString, "", SuggestedWordInfo.MAX_SCORE,
             SuggestedWordInfo.KIND_TYPED, typedWordFirstOccurrenceWordInfo?.mSourceDict ?: Dictionary.DICTIONARY_USER_TYPED,
             SuggestedWordInfo.NOT_AN_INDEX , SuggestedWordInfo.NOT_A_CONFIDENCE)
@@ -502,6 +529,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         }
 
         /** reduces score of the first suggestion if next one is close and has more than a single letter */
+        private val ACCENTS = Regex("\\p{Mn}+")
+        private fun withoutAccents(word: String) = ACCENTS.replace(Normalizer.normalize(word, Normalizer.Form.NFD), "")
+
         private fun replaceSingleLetterFirstSuggestion(suggestionResults: MutableList<SuggestedWordInfo>) {
             if (suggestionResults.size < 2 || suggestionResults.first().mWord.length != 1) return
             // suppress single letter suggestions if next suggestion is close and has more than one letter

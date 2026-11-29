@@ -24,6 +24,7 @@ import helium314.keyboard.settings.screens.AppShortcutsScreen
 import helium314.keyboard.settings.screens.ContactAccountsScreen
 import helium314.keyboard.settings.screens.NotificationAppsScreen
 import helium314.keyboard.settings.screens.CalendarsScreen
+import helium314.keyboard.settings.screens.LearnedWordsScreen
 import helium314.keyboard.settings.screens.MousarchyScreen
 import helium314.keyboard.settings.screens.AppearanceScreen
 import helium314.keyboard.settings.screens.ColorsScreen
@@ -127,6 +128,9 @@ fun SettingsNavHost(
         composable(SettingsDestination.ContactAccounts) {
             ContactAccountsScreen(onClickBack = ::goBack)
         }
+        composable(SettingsDestination.LearnedWords) {
+            LearnedWordsScreen(onClickBack = ::goBack)
+        }
         composable(SettingsDestination.Calendars) {
             CalendarsScreen(onClickBack = ::goBack)
         }
@@ -200,6 +204,7 @@ object SettingsDestination {
     const val NotificationActions = "notification_actions"
     const val ContactAccounts = "contact_accounts"
     const val Calendars = "calendars"
+    const val LearnedWords = "learned_words"
     const val Mousarchy = "mousarchy"
     val navTarget = MutableStateFlow(Settings)
 

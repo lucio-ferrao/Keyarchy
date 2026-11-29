@@ -28,6 +28,7 @@ import helium314.keyboard.latin.dictionary.ExpandableBinaryDictionary
 import helium314.keyboard.latin.dictionary.LauncherBinaryDictionary
 import helium314.keyboard.latin.dictionary.UserBinaryDictionary
 import helium314.keyboard.latin.permissions.PermissionsUtil
+import helium314.keyboard.latin.dictionary.history.LearnedWordCounts
 import helium314.keyboard.latin.dictionary.history.UserHistoryDictionary
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
@@ -305,16 +306,14 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         if (wasAutoCapitalized && !ngramContext.isBeginningOfSentenceContext)
             return // could be word caps text field, too much danger of adding wrong capitalization
 
-        // Add word to user dictionary if it is in no other dictionary except user history dictionary (i.e. typed again).
+        // Add word to user dictionary if it is in no other dictionary and was typed often enough (counted when it goes to
+        // the history, so not when corrected right after).
         val sv = Settings.getValues()
-        if (sv.mAddToPersonalDictionary // require the opt-in
+        val countForPersonalDictionary = sv.mAddToPersonalDictionary // require the opt-in
             && sv.mAutoCorrectEnabled == sv.mAutoCorrectionEnabledPerUserSettings // don't add if user wants autocorrect but input field does not, see https://github.com/HeliBorg/HeliBoard/issues/427#issuecomment-1905438000
             && dictionaryGroups[0].hasDict(Dictionary.TYPE_USER_HISTORY) // require personalized suggestions
             && !wasAutoCapitalized // we can't be 100% sure about what the user intended to type, so better don't add it
             && words.size == 1 // only single words
-        ) {
-            addToPersonalDictionaryIfInvalidButInHistory(suggestion)
-        }
 
         var ngramContextForCurrentWord = ngramContext
         for (i in words.indices) {
@@ -325,7 +324,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             // add to history for preferred dictionary group, to avoid mixing languages in history
             addWordToUserHistory(
                 dictGroup, ngramContextForCurrentWord, currentWord,
-                wasCurrentWordAutoCapitalized, timeStampInSeconds.toInt(), blockPotentiallyOffensive
+                wasCurrentWordAutoCapitalized, timeStampInSeconds.toInt(), blockPotentiallyOffensive, countForPersonalDictionary
             )
             ngramContextForCurrentWord = ngramContextForCurrentWord.getNextNgramContext(WordInfo(currentWord))
         }
@@ -405,7 +404,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     private fun addWordToUserHistory(
         dictionaryGroup: DictionaryGroup, ngramContext: NgramContext, word: String, wasAutoCapitalized: Boolean,
-        timeStampInSeconds: Int, blockPotentiallyOffensive: Boolean
+        timeStampInSeconds: Int, blockPotentiallyOffensive: Boolean, countForPersonalDictionary: Boolean
     ) {
         val userHistoryDictionary = dictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY) ?: return
 
@@ -435,27 +434,25 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             }
 
             UserHistoryDictionary.addToDictionary(userHistoryDictionary, ngramContext, wordToUse, isValid, timeStampInSeconds)
+            if (countForPersonalDictionary) addToPersonalDictionaryIfTypedOften(word)
         }
         // we use the original word, because that's the one that is "unlearned" when the user corrects the word
         synchronized(wordsWaitingForHistory) { wordsWaitingForHistory[word] = addJob }
     }
 
-    private fun addToPersonalDictionaryIfInvalidButInHistory(word: String) {
+    /** counts a use of [word] if it is in no dictionary, and adds it to the personal dictionary once used as often as set */
+    private fun addToPersonalDictionaryIfTypedOften(word: String) {
         if (word.length <= 1) return
         val dictionaryGroup = clearlyPreferredDictionaryGroup ?: return
         val userDict = dictionaryGroup.getSubDict(Dictionary.TYPE_USER) ?: return
-        val userHistoryDict = dictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY) ?: return
+        // user history reports its words as invalid, so this tells whether the word is in another dictionary
         if (isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroup))
             return // valid word, no reason to auto-add it to personal dict
         if (userDict.isInDictionary(word))
             return // should never happen, but better be safe
 
-        // User history always reports words as invalid, so we check the frequency instead.
-        // Testing shows that after 2 times adding, the frequency is 111, and then rises slowly with usage (values vary slightly).
-        // 120 is after 3 uses of the word, so we simply require more than that. todo: Could be made configurable.
-        // Words added to dictionaries (user and history) seem to be found only after some delay.
-        // This is not too bad, but it delays adding in case a user wants to fill a dictionary using this functionality
-        if (userHistoryDict.getFrequency(word) > 120) {
+        if (LearnedWordCounts.increment(userDict.mContext, word) >= Settings.getValues().mLearningThreshold) {
+            LearnedWordCounts.remove(userDict.mContext, word)
             scope.launch(Dispatchers.IO) {
                 // adding can throw IllegalArgumentException: Unknown URL content://user_dictionary/words
                 // https://stackoverflow.com/q/41474623 https://github.com/AnySoftKeyboard/AnySoftKeyboard/issues/490

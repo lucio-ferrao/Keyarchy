@@ -60,6 +60,12 @@ All the features of HeliBoard (see its [wiki](https://github.com/HeliBorg/HeliBo
 - No toolbar: the Keyarchy icon at the left of the suggestion strip opens the apps instead, and the toolbar of HeliBoard (its keys, pinned keys and settings) is gone; the clipboard history keeps its own row of keys
 - The suggestion strip on the background of the keyboard, and nothing written on the space bar (no language, no custom text)
 - Bluetooth devices do not start music: after 15 min without media playing, Keyarchy takes the media keys (a moment of silence, with a media session of its own) until another app plays, so the play key that some car radios and headphones send when they connect or after a call does nothing instead of starting the player used last; so does a wanted play key (steering wheel, headphones) then
+- Holding backspace deletes word by word (the first after 0.25 s, then one every 120 ms)
+- Corrections learned at once: a suggestion picked for what was typed (also when correcting a word later) comes first and is the autocorrection the next time, and an autocorrection undone is not done again; listed, with the words learned from typing, in Settings › Text correction › Learned words, where they can be deleted
+- Learning threshold: how many times (3 to 10) a new word is typed before it goes to the personal dictionary
+- The shortcut of the dictionary for a word that is not one (nao → não) wins over the same word learned from typing; a valid word is not autocorrected to one that only differs in accents (e/é, esta/está), which comes first in the strip instead
+- Offline dictation with NVIDIA's Parakeet TDT 0.6B v3 by sherpa-onnx (text at each pause), when its model (about 670 MB) is downloaded once from an address given in the settings
+- The last screenshot (of the last 3 minutes) suggested in the suggestion strip, to paste it
 - A tap on the left third of the period next to the space bar counts as space, and "word.word" with both words in the dictionary becomes "word word"
 - Terminal fields of [Termarchy](https://github.com/lucio-ferrao/Termarchy), an SSH terminal, say what runs in them: Portuguese prose for a coding agent; for a shell no corrections, capitals or automatic spaces, and suggestions of the server's commands at the start of a line, of the files and folders of the current folder after it (a folder is picked without a space) and of the words typed before; keys only for a full-screen program like vim
 - Enter sends in Element X and MatriX, and taps the send button in Claude (through the accessibility service); suggestions and corrections in Instagram messages
@@ -99,7 +105,7 @@ Keyarchy needs a few things Android asks for separately:
 - Choose it as keyboard, and as home app (Settings › Apps › Default apps)
 - Notification access, for notifications (in the list and in the suggestion strip) and players
 - The accessibility service "Keyarchy chats", to tap the message box of a chat, the send button of Claude, and to leave the launcher and emoji modes on a tap in the app
-- Permissions for contacts (starred contacts), calendar (events) and microphone (dictation)
+- Permissions for contacts (starred contacts), calendar (events), microphone (dictation) and photos (the last screenshot)
 - For glide typing, the closed source library, as in HeliBoard
 
 # Building
@@ -118,6 +124,7 @@ See repo's [LICENSE](/LICENSE) file.
 
 Since the app is based on Apache 2.0 licensed AOSP Keyboard, an [Apache 2.0](LICENSE-Apache-2.0) license file is provided.
 The names of the emojis (`assets/emoji/nomes.txt`) come from the CLDR annotations, under the [Unicode License v3](https://www.unicode.org/license.txt).
+Offline dictation uses [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.3 (Apache 2.0; its AAR, with only the 64 bit ARM libraries, in `app/libs`). Its model, not in the APK, is [NVIDIA's parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) as exported by sherpa-onnx, under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/), with the Silero VAD (MIT).
 The icon of Keyarchy (a crown of three `^`, as a terminal writes Ctrl, over the `_` of the cursor) is its own; the icon of HeliBoard, no longer used, was licensed under [Creative Commons BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([license file](LICENSE-CC-BY-SA-4.0)).
 
 # Credits

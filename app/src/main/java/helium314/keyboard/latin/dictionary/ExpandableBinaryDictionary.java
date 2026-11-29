@@ -30,6 +30,7 @@ import helium314.keyboard.latin.utils.ExecutorUtils;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -372,6 +373,32 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
             }
         }
         return null;
+    }
+
+    /** the words with their probabilities, for the screen of learned words; empty if the dictionary can't be read now */
+    public List<WordProperty> getWordProperties() {
+        reloadDictionaryIfRequired();
+        final ArrayList<WordProperty> words = new ArrayList<>();
+        boolean lockAcquired = false;
+        try {
+            lockAcquired = mLock.readLock().tryLock(TIMEOUT_FOR_READ_OPS_IN_MILLISECONDS, TimeUnit.MILLISECONDS);
+            if (lockAcquired && mBinaryDictionary != null && mBinaryDictionary.isValidDictionary()) {
+                int token = 0;
+                do {
+                    final BinaryDictionary.GetNextWordPropertyResult result = mBinaryDictionary.getNextWordProperty(token);
+                    final WordProperty word = result.mWordProperty;
+                    if (word != null && !word.mWord.isEmpty() && !word.mIsBeginningOfSentence) words.add(word);
+                    token = result.mNextToken;
+                } while (token != 0);
+            }
+        } catch (final InterruptedException e) {
+            Log.e(TAG, "Interrupted tryLock() in getWordProperties().", e);
+        } finally {
+            if (lockAcquired) {
+                mLock.readLock().unlock();
+            }
+        }
+        return words;
     }
 
     @Override

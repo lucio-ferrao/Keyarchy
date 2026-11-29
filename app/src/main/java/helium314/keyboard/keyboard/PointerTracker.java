@@ -166,6 +166,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private static boolean sIsShiftLongPressSuppressed = false;
     // if not a NOT_A_CODE, the key of this code is repeating
     private int mCurrentRepeatingKeyCode = Constants.NOT_A_CODE;
+    /** holding backspace: the first word deleted after this time (other keys repeat after 400 ms) */
+    private static final int DELETE_WORD_REPEAT_START_TIMEOUT = 250;
+    /** while holding backspace, the time between two words deleted (the repeat of other keys is much faster) */
+    private static final int DELETE_WORD_REPEAT_INTERVAL = 120;
 
     // true if dragging finger is allowed.
     private boolean mIsAllowedDraggingFinger;
@@ -1367,11 +1371,17 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final int nextRepeatCount = repeatCount + 1;
         startKeyRepeatTimer(nextRepeatCount);
         callListenerOnPressAndCheckKeyboardLayoutChange(key, repeatCount);
-        callListenerOnCodeInput(key, code, mKeyX, mKeyY, SystemClock.uptimeMillis(), true);
+        // holding backspace deletes word by word
+        callListenerOnCodeInput(key, code == KeyCode.DELETE ? KeyCode.DELETE_WORD : code, mKeyX, mKeyY,
+                SystemClock.uptimeMillis(), true);
     }
 
     private void startKeyRepeatTimer(final int repeatCount) {
-        final int delay = (repeatCount == 1) ? sParams.mKeyRepeatStartTimeout : sParams.mKeyRepeatInterval;
+        final Key key = getKey();
+        final boolean deletesWords = key != null && key.getCode() == KeyCode.DELETE;
+        final int delay = (repeatCount == 1)
+                ? (deletesWords ? DELETE_WORD_REPEAT_START_TIMEOUT : sParams.mKeyRepeatStartTimeout)
+                : (deletesWords ? DELETE_WORD_REPEAT_INTERVAL : sParams.mKeyRepeatInterval);
         sTimerProxy.startKeyRepeatTimerOf(this, repeatCount, delay);
     }
 

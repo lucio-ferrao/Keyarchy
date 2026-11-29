@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
 
 /**
@@ -18,9 +19,12 @@ import helium314.keyboard.latin.utils.Log
  * Partial results are shown as composing text, each final result is committed.
  * The recognizer ends an utterance on a pause, so we start listening again until the user stops
  * or nothing was said for [MAX_SILENCE] ms.
+ * With "Offline dictation" on and its model on the phone, [ParakeetDictation] recognizes instead, without the network:
+ * its text comes at each pause and is committed at once.
  */
 class VoiceDictation(private val ime: LatinIME) : RecognitionListener {
     private var recognizer: SpeechRecognizer? = null
+    private var parakeet: ParakeetDictation? = null
     private var stopRequested = false
     private var lastSpeech = 0L
     private var prefix = ""
@@ -31,15 +35,21 @@ class VoiceDictation(private val ime: LatinIME) : RecognitionListener {
     private var failures = 0
     private val handler = Handler(Looper.getMainLooper())
 
-    val isListening get() = recognizer != null
+    val isListening get() = recognizer != null || parakeet != null
 
     /** @return whether listening was started */
     fun start(): Boolean {
-        if (!SpeechRecognizer.isRecognitionAvailable(ime)) return false
+        val offline = Settings.getValues().mVoiceOffline && ParakeetDictation.isAvailable(ime)
+        if (!offline && !SpeechRecognizer.isRecognitionAvailable(ime)) return false
         cancel()
         stopRequested = false
         lastSpeech = SystemClock.elapsedRealtime()
         failures = 0
+        if (offline) {
+            parakeet = ParakeetDictation(ime, ::onParakeetText, ::onParakeetEnd).also { it.start() }
+            ime.onVoiceDictationStarted()
+            return true
+        }
         val r = SpeechRecognizer.createSpeechRecognizer(ime)
         r.setRecognitionListener(this)
         recognizer = r
@@ -52,10 +62,17 @@ class VoiceDictation(private val ime: LatinIME) : RecognitionListener {
     fun stop() {
         stopRequested = true
         recognizer?.stopListening()
+        parakeet?.stop()
     }
 
     /** Stop immediately, keeping what was already shown. */
     fun cancel() {
+        parakeet?.let {
+            parakeet = null
+            it.cancel()
+            ime.onVoiceDictationFinished()
+            return
+        }
         val r = recognizer ?: return
         recognizer = null
         handler.removeCallbacksAndMessages(null)
@@ -65,31 +82,60 @@ class VoiceDictation(private val ime: LatinIME) : RecognitionListener {
         ime.onVoiceDictationFinished()
     }
 
-    /** Delete the last word and keep listening; what was being said is dropped. */
+    /** Delete the last word and keep listening; what was being said is dropped (not with Parakeet, which keeps it). */
     fun deleteLastWord() {
-        val r = recognizer ?: return
+        val r = recognizer
+        if (r == null && parakeet == null) return
         lastSpeech = SystemClock.elapsedRealtime()
-        ignoreClientError = true
-        r.cancel()
-        commit()
-        lastText = ""
+        if (r != null) {
+            ignoreClientError = true
+            r.cancel()
+            commit()
+            lastText = ""
+        }
         val connection = ime.mInputLogic.mConnection
         val before = connection.getTextBeforeCursor(MAX_WORD_LENGTH, 0)?.toString().orEmpty()
         val trimmed = before.trimEnd()
         val wordStart = trimmed.indexOfLast { it.isWhitespace() } + 1
         if (before.length > wordStart)
             connection.deleteTextBeforeCursor(before.length - wordStart)
-        listenLater()
+        if (r != null) listenLater()
     }
 
-    private fun listen() {
-        val r = recognizer ?: return
-        Log.i(TAG, "listening, offline ${!offlineUnavailable}")
+    /** before a new piece of text: whether it needs a space before it, and a capital */
+    private fun prepareText() {
         ime.mInputLogic.finishInput()
         val before = ime.mInputLogic.mConnection.getTextBeforeCursor(1, 0)
         prefix = if (before.isNullOrEmpty() || before.last().isWhitespace()) "" else " "
         capitalize = ime.currentAutoCapsState != 0
         lastText = ""
+    }
+
+    private fun onParakeetText(text: String) {
+        if (parakeet == null) return
+        if (text.trimEnd('.', '!', '?').equals(SEND_COMMAND, ignoreCase = true)) {
+            // "enviar" said on its own: stop and press enter, which sends in apps where enter sends
+            cancel()
+            ime.onVoiceDictationSend()
+            return
+        }
+        prepareText()
+        setText(text)
+        commit()
+        lastText = ""
+    }
+
+    private fun onParakeetEnd(error: String?) {
+        if (parakeet == null) return
+        parakeet = null
+        ime.onVoiceDictationFinished()
+        if (error != null) ime.showVoiceDictationError(ime.getString(R.string.voice_offline_error, error))
+    }
+
+    private fun listen() {
+        val r = recognizer ?: return
+        Log.i(TAG, "listening, offline ${!offlineUnavailable}")
+        prepareText()
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
