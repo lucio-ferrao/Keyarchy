@@ -93,9 +93,20 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         makeFirstTwoSuggestionsNonEmoji(suggestionsContainer)
 
         // what was chosen before for the typed word (CorrectionMemory) comes first and is the autocorrection; when the
-        // typed word itself was kept, it is not autocorrected
+        // typed word itself was kept, it is not autocorrected. Another word chosen for a valid one (e -> É, comi -> comigo)
+        // depended on what was being written, and is forgotten.
+        val typedWordIsValid by lazy {
+            mDictionaryFacilitator.isValidSpellingWord(typedWordString)
+                || mDictionaryFacilitator.isValidSpellingWord(typedWordString.lowercase(mDictionaryFacilitator.mainLocale))
+        }
         val choice = if (resultsArePredictions) null
             else CorrectionMemory.choiceFor(typedWordString)?.let { capitalize(it, capsMode, mDictionaryFacilitator.mainLocale) }
+                ?.takeIf { chosen ->
+                    if (!chosen.equals(typedWordString, ignoreCase = true) && typedWordIsValid) {
+                        CorrectionMemory.forget(typedWordString)
+                        false
+                    } else true
+                }
         val keepsTypedWord = choice != null && choice.equals(typedWordString, ignoreCase = true)
         if (choice != null && !keepsTypedWord) {
             suggestionsContainer.removeAll { it.mWord == choice }
@@ -129,9 +140,12 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             firstOccurrenceOfTypedWordInSuggestions,
             typedWordFirstOccurrenceWordInfo
         ).let { (allows, has) ->
-            // a valid word is not replaced by one that only differs in accents (e/é, esta/está), which is first in the strip
-            if (has && typedWordFirstOccurrenceWordInfo != null && firstSuggestion != null
-                    && withoutAccents(firstSuggestion.mWord).equals(withoutAccents(capitalizedTypedWord), ignoreCase = true))
+            // a valid word is not replaced by one that only differs in accents (e/é, esta/está), which is first in the strip;
+            // valid also when not among the suggestions, as a single capital letter at the start of a sentence ("E")
+            if (has && firstSuggestion != null
+                    && withoutAccents(firstSuggestion.mWord).equals(withoutAccents(capitalizedTypedWord), ignoreCase = true)
+                    && (typedWordFirstOccurrenceWordInfo != null || mDictionaryFacilitator.isValidSpellingWord(typedWordString)
+                        || mDictionaryFacilitator.isValidSpellingWord(typedWordString.lowercase(mDictionaryFacilitator.mainLocale))))
                 allows to false
             else allows to has
         }

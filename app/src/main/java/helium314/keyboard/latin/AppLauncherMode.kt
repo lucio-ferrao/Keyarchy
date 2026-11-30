@@ -733,7 +733,8 @@ class AppLauncherMode(private val context: Context) : StripSearch {
      * until opened again or (a person, a shortcut) a new message or change.
      */
     fun dismiss(app: App) {
-        val message = app.notification ?: app.unread
+        // a navigation can't be dismissed: the app leaves the recent ones
+        val message = app.notification ?: app.unread?.takeUnless { it.isNavigation }
         message?.let { LauncherNotificationService.dismiss(it.key) }
         if (message == null && app.eventKey == null) {
             dismissedRecent[app.key] = System.currentTimeMillis()
@@ -1395,8 +1396,16 @@ class AppLauncherMode(private val context: Context) : StripSearch {
      * Adds the notifications matching the text (title, text or app name): without text all of them first, newest first;
      * with text after the apps whose name starts with it, so Enter still opens the app being typed.
      */
-    private fun withNotifications(appResults: List<App>, q: String): List<App> {
+    private fun withNotifications(results: List<App>, q: String): List<App> {
         apps.forEach { it.unread = null }
+        // a navigation going on (Google Maps) goes in the entry of its app, first without a search: a tap goes back to it
+        val navigation = LauncherNotificationService.navigation()
+        val navigating = navigation?.let { nav ->
+            results.firstOrNull { it.component.packageName == nav.packageName && it.user == Process.myUserHandle() &&
+                it.shortcut == null && it.contactId == null && it.whatsAppDataId == null && it.notification == null }
+        }
+        navigating?.unread = navigation
+        val appResults = if (navigating != null && q.isEmpty()) listOf(navigating) + (results - navigating) else results
         val notifications = LauncherNotificationService.entries().mapNotNull { entry ->
             // a session of Termarchy that finished or asks goes in the entry of its shortcut, as a message of a person
             val session = entry.shortcutId?.takeIf { entry.packageName == TermarchyForwards.TERMARCHY_PACKAGE }?.let { id ->

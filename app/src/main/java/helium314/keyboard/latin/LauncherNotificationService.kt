@@ -30,6 +30,9 @@ class LauncherNotificationService : NotificationListenerService() {
             .split(": ").fold(listOf<String>()) { parts, part -> if (parts.lastOrNull() == part) parts else parts + part }
             .joinToString(": ")
 
+        /** the notification of a navigation going on (Google Maps), see [navigation] */
+        val isNavigation get() = notification.category == Notification.CATEGORY_NAVIGATION
+
         /** the shortcut it belongs to, as its app tells it (a session of Termarchy) */
         val shortcutId: String? get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) notification.shortcutId else null
 
@@ -130,6 +133,22 @@ class LauncherNotificationService : NotificationListenerService() {
                 Entry(sbn.key, sbn.packageName, title, text, sbn.postTime,
                     extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION), sbn.notification)
             }.filter { it.title.isNotBlank() || it.text.isNotBlank() }.sortedByDescending { it.time }
+        }
+
+        /**
+         * The notification of a navigation going on (Google Maps, or another app that marks it as navigation), which
+         * [entries] leaves out as ongoing: its text is the next turn and the arrival (title, text and sub text).
+         */
+        fun navigation(): Entry? {
+            val service = instance ?: return null
+            val notifications = try { service.activeNotifications } catch (e: Exception) { null } ?: return null
+            val sbn = notifications.filter { it.notification.category == Notification.CATEGORY_NAVIGATION }
+                .maxByOrNull { it.postTime } ?: return null
+            val extras = sbn.notification.extras
+            val text = listOfNotNull(extras.getCharSequence(Notification.EXTRA_TITLE), extras.getCharSequence(Notification.EXTRA_TEXT),
+                extras.getCharSequence(Notification.EXTRA_SUB_TEXT)).map { it.toString().trim() }.filter { it.isNotEmpty() }
+                .joinToString(" · ")
+            return Entry(sbn.key, sbn.packageName, "", text, sbn.postTime, false, sbn.notification)
         }
 
         /** the notifications in the status bar that are neither ongoing nor silent, newest first, for the [NotificationIcons] */

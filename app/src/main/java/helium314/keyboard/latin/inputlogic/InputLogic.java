@@ -361,9 +361,11 @@ public final class InputLogic {
             return inputTransaction;
         }
 
-        // the suggestion picked for what is typed (or for a word being corrected) comes first the next time
+        // the suggestion picked for what is typed, when it is not a word (a typo, or a word not finished), comes first the next
+        // time; for a word, another one picked depends on what is being written (e -> É), so it is not remembered
         if (remembersChoices(settingsValues) && mWordComposer.isComposingWord() && !mWordComposer.isBatchMode()
-                && !suggestionInfo.isEmoji() && !suggestionInfo.isKindOf(SuggestedWordInfo.KIND_APP_DEFINED))
+                && !suggestionInfo.isEmoji() && !suggestionInfo.isKindOf(SuggestedWordInfo.KIND_APP_DEFINED)
+                && !isValidWord(mWordComposer.getTypedWord()))
             CorrectionMemory.INSTANCE.remember(mWordComposer.getTypedWord(), suggestion);
         commitChosenWord(settingsValues, suggestion, LastComposedWord.COMMIT_TYPE_MANUAL_PICK, LastComposedWord.NOT_A_SEPARATOR);
         // in a shell a picked command or file is a whole token, while a picked folder goes on as a path
@@ -1977,6 +1979,11 @@ public final class InputLogic {
      *
      * @param inputTransaction The transaction in progress.
      */
+    private boolean isValidWord(final String word) {
+        return mDictionaryFacilitator.isValidSpellingWord(word)
+                || mDictionaryFacilitator.isValidSpellingWord(word.toLowerCase(mDictionaryFacilitator.getMainLocale()));
+    }
+
     /** whether the choices of suggestions are remembered: not in incognito mode, without learning or in a shell */
     private static boolean remembersChoices(final SettingsValues settingsValues) {
         return !settingsValues.mIncognitoModeEnabled && settingsValues.mUsePersonalizedDicts
