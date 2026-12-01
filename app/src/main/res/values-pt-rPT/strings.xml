@@ -594,4 +594,5 @@
     <string name="mousarchy_pc_code">Código mostrado no PC</string>
     <string name="mousarchy_pair">Emparelhar</string>
     <string name="app_shortcuts_not_home">Só a app de ecrã inicial pode ver os atalhos das apps: escolhe o Keyarchy como app de ecrã inicial (Definições › Apps › Apps predefinidas).</string>
+    <string name="link_relay">Links para o espaço privado</string>
 </resources>

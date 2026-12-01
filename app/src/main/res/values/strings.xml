@@ -1372,4 +1372,6 @@ New dictionary:
     <string name="gesture_data_swipe_o_scope">Tool for visualizing gesture data: &lt;a href=%s&gt;Swipe-O-Scope&lt;/a&gt;</string>
 
     <!-- new strings should go above the section for gesture data gathering -->
+    <!-- Name of the activity passing links to the private space (not shown in the list of the launcher mode). -->
+    <string name="link_relay">Links to the private space</string>
 </resources>

@@ -999,30 +999,7 @@ class AppLauncherMode(private val context: Context) : StripSearch {
         context.getSystemService(LauncherApps::class.java).startShortcut(shortcut.packageName, shortcut.id, null, null, app.user)
     }
 
-    /**
-     * An app of a locked profile (the private space, or a paused work profile): asks the system to unlock it (with the
-     * credentials for the private space) and launches the app once it is unlocked, waiting up to a minute.
-     */
-    private fun launchWhenUnlocked(app: App) {
-        val userManager = context.getSystemService(UserManager::class.java)
-        userManager.requestQuietModeEnabled(false, app.user)
-        val handler = Handler(Looper.getMainLooper())
-        var waited = 0
-        val check = object : Runnable {
-            override fun run() {
-                // out of quiet mode is not enough: until the profile is unlocked its apps can't read their data, and
-                // Instagram closed right away
-                if (!userManager.isQuietModeEnabled(app.user) && userManager.isUserUnlocked(app.user)) {
-                    try {
-                        context.getSystemService(LauncherApps::class.java).startMainActivity(app.component, app.user, null, null)
-                    } catch (e: Exception) {
-                        Log.w(TAG, "can't launch ${app.key}", e)
-                    }
-                } else if (++waited < 240) handler.postDelayed(this, 250)
-            }
-        }
-        handler.postDelayed(check, 250)
-    }
+    private fun launchWhenUnlocked(app: App) = launchInProfile(context, app.component, app.user)
 
     /** an entry opening the search text as a web address, if it looks like one (solx.pt, https://…, 192.168.50.2:8123) */
     private fun urlEntry(): App? {
@@ -1629,8 +1606,36 @@ class AppLauncherMode(private val context: Context) : StripSearch {
         private val DURATION = Regex("""^(?:(\d+)\s*m(?:in(?:utos?)?)?)?\s*(?:(\d+)\s*s(?:eg(?:undos?)?)?)?$""", RegexOption.IGNORE_CASE)
         private val PRIVATE_SPACE_WORDS = listOf("espaco privado", "privado", "private space", "private")
 
+        /**
+         * Launches [component] in the profile [user], also when locked (the private space, or a paused work profile):
+         * then asks the system to unlock it (with the credentials for the private space) and launches it once unlocked,
+         * waiting up to a minute.
+         */
+        fun launchInProfile(context: Context, component: ComponentName, user: UserHandle) {
+            val launcherApps = context.getSystemService(LauncherApps::class.java)
+            val userManager = context.getSystemService(UserManager::class.java)
+            if (!userManager.isQuietModeEnabled(user)) return launcherApps.startMainActivity(component, user, null, null)
+            userManager.requestQuietModeEnabled(false, user)
+            val handler = Handler(Looper.getMainLooper())
+            var waited = 0
+            val check = object : Runnable {
+                override fun run() {
+                    // out of quiet mode is not enough: until the profile is unlocked its apps can't read their data, and
+                    // Instagram closed right away
+                    if (!userManager.isQuietModeEnabled(user) && userManager.isUserUnlocked(user)) {
+                        try {
+                            launcherApps.startMainActivity(component, user, null, null)
+                        } catch (e: Exception) {
+                            Log.w(TAG, "can't launch $component", e)
+                        }
+                    } else if (++waited < 240) handler.postDelayed(this, 250)
+                }
+            }
+            handler.postDelayed(check, 250)
+        }
+
         /** the private profile, visible only to the default home app */
-        private fun privateProfile(context: Context): UserHandle? {
+        fun privateProfile(context: Context): UserHandle? {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return null
             val launcherApps = context.getSystemService(LauncherApps::class.java)
             return launcherApps.profiles.firstOrNull {
@@ -1926,7 +1931,8 @@ class AppLauncherMode(private val context: Context) : StripSearch {
             // the apps of a locked profile (private space, paused work profile) are kept: opening one unlocks it first
             val launchable = launcherApps.profiles.flatMap { user ->
                 val serial = userManager.getSerialNumberForUser(user)
-                launcherApps.getActivityList(null, user).map {
+                // not the activity passing links to the private space, which has nothing to show (LinkRelayActivity)
+                launcherApps.getActivityList(null, user).filter { it.componentName.className != LinkRelayActivity::class.java.name }.map {
                     // KISS writes app://package/class, with /serial for other profiles
                     val kissId = "app://${it.componentName.packageName}/${it.componentName.className}" +
                         if (user == Process.myUserHandle()) "" else "/$serial"
